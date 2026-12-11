@@ -1,0 +1,287 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>تقرير مشروع Compiler Design — لغة FEHM (Yalla)</title>
+<style>
+@page {
+  size: A4;
+  margin: 18mm 16mm 18mm 16mm;
+  @top-center { content: "تقرير مشروع Compiler Design — لغة FEHM (Yalla)"; font: 8.5pt "Segoe UI", Tahoma, sans-serif; color: #777; }
+  @bottom-center { content: "Page " counter(page) " of " counter(pages); font: 8.5pt "Segoe UI", Tahoma, sans-serif; color: #777; }
+}
+@page :first { @top-center { content: none; } }
+* { box-sizing: border-box; }
+body { font: 10.5pt/1.75 "Segoe UI", Tahoma, Arial, sans-serif; color: #1d2430; margin: 0; }
+h1 { font-size: 22pt; margin: 0 0 2pt; color: #0f4c45; }
+.sub { color: #555; font-size: 11pt; margin-bottom: 4pt; }
+.meta { color: #777; font-size: 9pt; margin-bottom: 14pt; border-bottom: 2px solid #0f766e; padding-bottom: 8pt; }
+h2 { font-size: 14pt; color: #0f4c45; margin: 18pt 0 6pt; border-bottom: 1px solid #d8e6e3; padding-bottom: 3pt; break-after: avoid; }
+h3 { font-size: 11.5pt; margin: 12pt 0 4pt; color: #234; break-after: avoid; }
+p { margin: 4pt 0 6pt; }
+ul, ol { margin: 4pt 0 8pt; padding-right: 18pt; padding-left: 0; }
+li { margin: 2pt 0; }
+code, .en { font-family: Consolas, "Courier New", monospace; font-size: 9.3pt; direction: ltr; unicode-bidi: isolate; }
+code { background: #f1f4f3; padding: 0 3pt; border-radius: 3px; white-space: nowrap; }
+pre { direction: ltr; text-align: left; font: 9.3pt/1.5 Consolas, "Courier New", monospace; background: #f6f8f7; border: 1px solid #dfe7e5; border-radius: 6px; padding: 8pt 10pt; margin: 6pt 0 10pt; white-space: pre; break-inside: avoid; }
+table { border-collapse: collapse; width: 100%; margin: 6pt 0 10pt; font-size: 9.6pt; break-inside: auto; }
+tr { break-inside: avoid; }
+th, td { border: 1px solid #d5dedc; padding: 4pt 6pt; vertical-align: top; text-align: right; }
+th { background: #e9f2f0; font-weight: 600; }
+td.l, th.l { direction: ltr; text-align: left; font-family: Consolas, "Courier New", monospace; font-size: 9pt; }
+.note { break-inside: avoid; background: #f4f8f7; border-right: 3px solid #0f766e; padding: 6pt 10pt; margin: 6pt 0 10pt; font-size: 10pt; }
+.ok { color: #0f766e; font-weight: 600; }
+.pb { break-before: page; }
+</style>
+</head>
+<body>
+
+<h1>تقرير مشروع (Yalla)</h1>
+<div class="sub">مشروع مادة Compiler Design — لغة <b>FEHM</b> (الاسم الداخلي <b>Yalla</b>)</div>
+<div class="meta">Nov 23, 2026 · <span class="en">@Abueldhb</span> — النسخة المراجَعة: Dec 5, 2026 (مطابقة للكود الحالي)</div>
+
+<h2>1. نظرة عامة على المشروع</h2>
+<p>بنينا المراحل الأمامية (Front End) كاملة لمترجم (Compiler) للغة برمجة من تصميمنا اسمها <b>FEHM</b> (الاسم الداخلي <b>Yalla</b>)، وربطناه بواجهة ويب تعرض نتائج كل مرحلة الحقيقية مباشرة من الكومبايلر.</p>
+<p><b>الهدف:</b> تطبيق عملي لمنهج Compiler Design (د. هبة الحديدي، 2026–2027) بحيث نفهم كل مرحلة ونبنيها بأنفسنا.</p>
+<p><b>المرجع الأساسي:</b> كتاب المادة. مشروع المثال السابق استُخدم كمرجع للهيكل فقط.</p>
+<p><b>فكرة اللغة:</b> لغة بكلمات إنجليزية وجمل قريبة من اللغة العادية (<code>let</code>، <code>say</code>، <code>when</code>، <code>from … to</code>، <code>repeat … times</code>) مع أفكار خاصة بنا: لا يوجد <code>;</code>، المساواة بالرمز <code>?=</code>، والتعليقات تبدأ بـ <code>SMS</code>.</p>
+<p><b>التقنية:</b> Python بالمكتبات القياسية فقط (<code>re</code>، <code>dataclasses</code>، <code>http.server</code>، <code>json</code>، <code>unittest</code>)، وواجهة HTML/CSS/JavaScript بدون مكتبات خارجية. لا يحتاج المشروع تثبيت أي شيء.</p>
+<p><b>طريقة العمل:</b> صممنا اللغة أولاً في ملف مواصفات (<code>spec.md</code>) واتفقنا عليه، ثم بنينا كل مرحلة على حدة مع اختبارها، ثم الواجهة.</p>
+<p><b>المراحل المنفذة:</b> Lexical Analysis ← Grammar (FIRST/FOLLOW/LL(1)) ← Parsing ← Symbol Table ← Semantic Analysis ← Error Handling ← Interface.</p>
+
+<h2>2. مواصفات اللغة (spec.md)</h2>
+<p>كل مرحلة بعد ذلك بنيناها على هذا العقد. مثال برنامج:</p>
+<pre>SMS single-line comment
+let price = 10
+fixed tax = 2
+let total = price + tax
+when (total &gt; 5) {
+    say "big"
+} otherwise {
+    say "small"
+}
+from i = 1 to 3 {
+    say i
+}
+repeat 2 times {
+    say "hi"
+}</pre>
+
+<h3>الـ Tokens</h3>
+<table>
+<tr><th>الفئة</th><th>النمط</th><th>ملاحظات</th></tr>
+<tr><td>Keywords</td><td class="l">let fixed say when otherwise from to repeat times</td><td>محجوزة، لا تصلح أسماء</td></tr>
+<tr><td>Identifier</td><td>حرف ثم حروف / أرقام / <code>_</code></td><td>حساس للحروف الكبيرة والصغيرة</td></tr>
+<tr><td>Number</td><td>أرقام مع <code>.أرقام</code> اختيارياً</td><td>الرقم السالب ليس جزءاً من الـ Token، و<code>-</code> عملية</td></tr>
+<tr><td>String</td><td><code>"</code> ثم أي شيء عدا <code>"</code> وسطر جديد ثم <code>"</code></td><td>ناقص القفل = خطأ Lexical</td></tr>
+<tr><td>عمليات حسابية</td><td class="l">+ - * /</td><td></td></tr>
+<tr><td>مقارنة</td><td class="l">&gt; &lt; &gt;= &lt;= ?= !=</td><td><code>?=</code> تعني "مساوي؟"، و<code>?</code> وحدها خطأ Lexical</td></tr>
+<tr><td>إسناد</td><td class="l">=</td><td></td></tr>
+<tr><td>علامات</td><td class="l">( ) { }</td><td>بدون <code>;</code></td></tr>
+<tr><td>تعليق</td><td><code>SMS …</code> أو <code>SMS{ … }SMS</code></td><td>يُهمَل أثناء التحليل</td></tr>
+</table>
+
+<h3>الأنواع والنطاقات</h3>
+<ul>
+<li>نوعان فقط: <code>num</code> (4 bytes) و<code>text</code> (1 byte لكل حرف). النوع يُستنتج من القيمة.</li>
+<li><code>let</code> متغير، <code>fixed</code> ثابت لا يُعاد إسناده.</li>
+<li>كل <code>{ }</code> تفتح Scope جديد (enter/exit scope كما في الكتاب).</li>
+<li>متغير حلقة <code>from</code> يتبع نطاق الحلقة، نوعه <code>num</code>، ولا يُعدّل داخلها.</li>
+<li>تعريف نفس الاسم مرتين في نفس الـ Scope خطأ؛ النطاق الداخلي يمكن أن يعيد اسماً خارجياً (يخفيه).</li>
+</ul>
+
+<h3>الـ Grammar (EBNF المبدئي)</h3>
+<pre>program -&gt; stmt*
+stmt    -&gt; decl | assign | say | when | from | repeat
+decl    -&gt; ("let"|"fixed") ID "=" expr
+assign  -&gt; ID "=" expr
+say     -&gt; "say" expr
+when    -&gt; "when" "(" cond ")" block [ "otherwise" block ]
+from    -&gt; "from" ID "=" expr "to" expr block
+repeat  -&gt; "repeat" expr "times" block
+block   -&gt; "{" stmt* "}"
+cond    -&gt; expr RELOP expr
+expr    -&gt; term (("+"|"-") term)*
+term    -&gt; factor (("*"|"/") factor)*
+factor  -&gt; NUMBER | STRING | ID | "(" expr ")"</pre>
+<p>خارج النطاق في الإصدار الحالي: دوال، مصفوفات، <code>while</code>، إدخال، الإشارة السالبة الأحادية (مثل <code>-5</code>؛ تُكتب <code>0 - 5</code>)، كود وسيط والـ Code Generation.</p>
+
+<h2>3. المرحلة الأولى: Lexical Analysis (lexer.py)</h2>
+<p>الـ Lexer يقرأ النص ويجمعه في وحدات اسمها Tokens، كل token له نوع (<code>type</code>) ونص أصلي (<code>lexeme</code>) ورقم سطر (<code>line</code>) وعمود (<code>col</code>).</p>
+<h3>كيف عملناها</h3>
+<ul>
+<li>كل token ينتج من نمط Regular Expression، وجمعنا كل الأنماط في نمط رئيسي واحد (<code>MASTER</code>) بتسميات <code>(?P&lt;NAME&gt;…)</code>، وبعد كل تطابق نعرف النوع من <code>m.lastgroup</code>.</li>
+<li>الترتيب مهم: أول نمط يتطابق يفوز. لذلك <code>SMS{</code> قبل <code>SMS</code>، و<code>&gt;=</code> قبل <code>&gt;</code>، والـ String المغلق قبل الـ String الناقص.</li>
+<li>Keyword check: الكلمة تُقرأ أولاً كـ <code>ID</code> ثم يُبحث عنها في قاموس الكلمات المحجوزة فتتحول إلى <code>LET</code> / <code>SAY</code>… (نفس فكرة الكتاب).</li>
+<li>المسافات والتعليقات تُهمَل؛ الأسطر تُحسب حتى داخل التعليق المتعدد لتبقى أرقام الأسطر صحيحة.</li>
+<li>أضفنا رقم العمود (<code>col</code>) لكل token لتتمكن الواجهة من تلوين مكان المتغير بالضبط.</li>
+<li>نضيف token النهاية <code>EOF</code> حتى يعرف الـ Parser أن المدخل انتهى.</li>
+</ul>
+<h3>الأخطاء المعجمية (Lexical Errors)</h3>
+<table>
+<tr><th>الحالة</th><th>النمط المسؤول</th><th>رسالة الخطأ</th></tr>
+<tr><td>حرف غير معروف مثل <code>@</code> أو <code>?</code> وحدها</td><td class="l">MISMATCH</td><td class="l">unknown character '@'</td></tr>
+<tr><td>نص بلا قفل</td><td class="l">BAD_STRING</td><td class="l">string is missing its closing quote</td></tr>
+<tr><td><code>SMS{</code> بلا <code>}SMS</code></td><td class="l">BAD_COMMENT</td><td class="l">comment 'SMS{' is never closed with '}SMS'<br><span style="font-family:Segoe UI,Tahoma">(يتوقف التحليل لأن باقي الملف داخل التعليق)</span></td></tr>
+</table>
+<p>بعد أي خطأ معجمي يكمل الـ Lexer القراءة (بدل التوقف) فتظهر أخطاء كثيرة في تشغيلة واحدة. دالة <code>tokenize(source)</code> ترجع قائمة Tokens وقائمة أخطاء بشكل (نوع، سطر، رسالة).</p>
+<div class="note">اسم يبدأ برقم مثل <code>2score</code>: الـ Lexer يقسمه إلى <code>NUMBER 2</code> ثم <code>ID score</code>، فيظهر كخطأ <b>Syntax</b> من الـ Parser: <span class="en">expected a variable name but found a number</span>.</div>
+
+<h2>4. المرحلة الثانية: Grammar و FIRST/FOLLOW و LL(1)</h2>
+<p>في <code>grammar.py</code> حوّلنا الـ EBNF إلى Context-Free Grammar عادية بدون <code>*</code> و<code>[ ]</code>، ثم حسبنا الجداول بالكود بدل اليد وتحققنا أن اللغة تصلح لـ Predictive Parsing.</p>
+<h3>الخطوات</h3>
+<ol>
+<li><b>إزالة الـ Left Recursion</b> من الحساب: <code>expr -&gt; expr + term</code> صارت <code>expr -&gt; term expr_t</code> و<code>expr_t -&gt; + term expr_t | - term expr_t | ε</code>، ونفس الشيء لـ <code>term</code> و<code>term_t</code>. هذا يحافظ على الأولوية (<code>*</code> قبل <code>+</code>) والتجميع من اليسار.</li>
+<li><b>تقسيم القواعد:</b> <code>stmt*</code> صارت <code>stmts -&gt; stmt stmts | ε</code>، و<code>let/fixed</code> صارت <code>declkw</code>، والـ <code>otherwise</code> الاختياري صار <code>otherwise_p -&gt; OTHERWISE block | ε</code>.</li>
+<li><b>حساب FIRST و FOLLOW</b> (<code>first_follow.py</code>) بالتكرار حتى الثبات (fixed-point)، كما في الكتاب.</li>
+<li><b>بناء جدول LL(1) وفحص التعارضات:</b> الجدول فيه 94 خلية والنتيجة <span class="ok">0 conflicts</span>، أي كل خلية فيها قاعدة واحدة فقط، فاللغة من نوع LL(1) ولا تحتاج Backtracking.</li>
+</ol>
+<table>
+<tr><th>الملف</th><th>وظيفته</th></tr>
+<tr><td class="l">grammar.py</td><td>قواعد اللغة (قاموس non-terminal ← قوائم بدائل، <code>ε</code> للفارغ) ورمز البداية <code>program</code></td></tr>
+<tr><td class="l">first_follow.py</td><td><code>first_of_seq</code>، <code>compute_first</code>، <code>compute_follow</code>، <code>build_ll1_table</code> (ترجع الجدول وقائمة التعارضات). تشغيله مباشرة يطبع FIRST و FOLLOW وعدد الخلايا والتعارضات</td></tr>
+</table>
+<p>القواعد المستخدمة في الـ Grammar (18 non-terminal): program, stmts, stmt, decl, declkw, assign, say, when, otherwise_p, from, repeat, block, cond, expr, expr_t, term, term_t, factor.</p>
+
+<h2>5. المرحلة الثالثة: Syntax Analysis (parser.py)</h2>
+<p>المحلل من نوع <b>Recursive Descent Predictive Parser</b>: دالة لكل non-terminal، و token واحد للنظر للأمام (look-ahead) يحدد القاعدة المستخدمة، بدون Backtracking. هذا ممكن لأن المرحلة السابقة أثبتت أن الـ Grammar من نوع LL(1). الناتج شجرة Parse Tree (كائنات <code>Node</code>) وقائمة أخطاء.</p>
+<ul>
+<li><code>expect(type)</code> تتأكد من الـ token المتوقع وإلا تسجل خطأ.</li>
+<li>شجرة الـ Parse Tree تتكون من: program, decl, assign, say, when, from, repeat, otherwise, block, cond, expr, term + أوراق هي الـ tokens.</li>
+<li>التعبيرات الحسابية تُنفذ بحلقة (loop) بدل <code>expr_t</code> و<code>term_t</code>، فيبقى التجميع من اليسار: <code>10 - 2 - 3</code> = <code>(10 - 2) - 3</code>.</li>
+<li><b>Panic-mode recovery:</b> بعد الخطأ تتجاهل <code>synchronize()</code> الـ tokens حتى بداية الجملة التالية (أي token من <code>FIRST(stmt)</code> المحسوبة في المرحلة السابقة) أو <code>}</code> أو نهاية الملف، مع ضمان تقدم في كل دورة حتى لا يدخل في حلقة لا نهائية.</li>
+<li>خطأ واحد فقط لكل سطر لتجنب الضجيج.</li>
+<li><b>نسبة الخطأ للسطر الصحيح:</b> مثل <code>say 1 +</code> التي تنتهي بالملف أو بسطر لاحق، يُنسب الخطأ لسطرها لا للسطر التالي (معتمدين على <code>at_prev</code>).</li>
+<li><code>}</code> زائدة بدون <code>{</code> مفتوحة تُسجَّل كخطأ ويكمل التحليل.</li>
+<li>برنامج متداخل بعمق مبالغ فيه (مئات الـ blocks داخل بعضها) يُسجَّل كخطأ <span class="en">the program is nested too deeply</span> بدل أن يتوقف البرنامج.</li>
+</ul>
+
+<h2>6. المرحلة الرابعة: Symbol Table (symbol_table.py, report.py)</h2>
+<p>نفذنا الجدول بكل الأشكال الأربعة التي في الكتاب، وكلها تعمل بنفس الواجهة (<code>insert</code> / <code>lookup</code>) فيمكن استبدال أي نوع بآخر بخيار واحد.</p>
+<h3>الـ Attributes الستة لكل رمز (ص 62–63 في الكتاب)</h3>
+<table>
+<tr><th>الخاصية</th><th>الحقل في الكود</th><th>مثال</th></tr>
+<tr><td>Name</td><td class="l">name</td><td class="l">price</td></tr>
+<tr><td>Object address</td><td class="l">address</td><td>0, 4, 8, 12 (يُحسب تسلسلياً حسب حجم كل متغير)</td></tr>
+<tr><td>Type + Size</td><td class="l">type, size</td><td><code>num</code> = 4 bytes، <code>text</code> = 1 byte لكل حرف</td></tr>
+<tr><td>Dimension</td><td class="l">dim</td><td>0 (لا مصفوفات في النسخة الحالية)</td></tr>
+<tr><td>Line declared</td><td class="l">line_declared</td><td>1</td></tr>
+<tr><td>Reference lines</td><td class="l">lines_ref</td><td>قائمة أسطر الاستخدام</td></tr>
+</table>
+<p>وأضفنا للعرض: <code>kind</code> (let / fixed / loop)، <code>scope</code>، <code>counter</code> (ترتيب التعريف)، عدد مرات القراءة والكتابة (<code>reads</code> / <code>writes</code>)، ومكان كل استخدام (<code>occ</code>: سطر، عمود، نوع الاستخدام decl / read / write).</p>
+<h3>الأنواع الأربعة</h3>
+<table>
+<tr><th>النوع</th><th>الكلاس</th><th>البحث</th><th>ASL النظري</th></tr>
+<tr><td>Unordered</td><td class="l">UnorderedTable</td><td>بحث خطي من البداية</td><td class="l">(n+1)/2</td></tr>
+<tr><td>Ordered</td><td class="l">OrderedTable</td><td>Binary Search على قائمة مرتبة</td><td class="l">log₂(n+1)</td></tr>
+<tr><td>Binary Tree</td><td class="l">BinaryTreeTable</td><td>شجرة بحث ثنائية (مع دالة <code>render</code> لرسم الشجرة)</td><td class="l">log₂(n+1)</td></tr>
+<tr><td>Hash</td><td class="l">HashTable(hash_max)</td><td>دالة تشتيت: (طول الاسم + ASCII لأول حرف) % <code>hash_max</code>، مع قوائم للتصادمات</td><td class="l">1 + (n / hash_max) / 2</td></tr>
+</table>
+<p>كل جدول يقيس عدد المقارنات في الإدخال (<code>insert_cmp</code>) وفي البحث (<code>lookup_cmp</code>)، ومنها يُحسب ASL المُقاس لنقارنه بالقانون النظري. دالة <code>compare_all_kinds()</code> تبني الأنواع الأربعة من نفس البرنامج وتقارن بينها.</p>
+<h3>الـ Scopes</h3>
+<p><code>ScopeManager</code> يدير Stack من الجداول: <code>enter_scope()</code> عند <code>{</code> و<code>exit_scope()</code> عند <code>}</code>. <code>declare()</code> ترجع <code>None</code> إذا تكرر الاسم في نفس الـ Scope، و<code>lookup()</code> يبحث من الداخل للخارج.</p>
+<h3>جدول المراجع (Cross-Reference)</h3>
+<p>دالة <code>cross_reference</code> في <code>report.py</code> تطبع جدولاً بنفس شكل الكتاب: Counter · Variable name · Object address · Type · Dim · Line declared · Line reference · Size · Scope، وتضيف صفوفاً للأسماء غير المعرّفة (undeclared). <code>table_comparison</code> تطبع مقارنة الأنواع الأربعة.</p>
+<p><b>مثال من <code>ok.yl</code>:</b> 4 رموز (<code>price</code>، <code>tax</code>، <code>total</code>، <code>i</code>) بعناوين 0 و4 و8 و12، تشغل 16 byte، و<code>i</code> متغير حلقة في Scope خاص بالحلقة (<code>from@5</code>).</p>
+
+<h2>7. المرحلة الخامسة: Semantic Analysis ومعالجة الأخطاء (semantic.py)</h2>
+<p>بعد بناء الشجرة يمشي الـ <code>Analyzer</code> عليها ويبني الـ Symbol Table ويفحص المعنى. لكل جملة دالة معالجة (<code>s_decl</code>، <code>s_assign</code>، <code>s_say</code>، <code>s_when</code>، <code>s_from</code>، <code>s_repeat</code>)، والـ expressions ترجع النوع والقيمة الثابتة إن وُجدت (Constant Folding) والحجم.</p>
+<h3>الفحوصات</h3>
+<table>
+<tr><th>الفحص</th><th>مثال الخطأ</th></tr>
+<tr><td>اسم غير معرّف</td><td class="l">say ghost</td></tr>
+<tr><td>تعريف مكرر في نفس الـ Scope</td><td class="l">let a = 5 &nbsp;then&nbsp; let a = 6</td></tr>
+<tr><td>استخدام المتغير في تعريفه نفسه</td><td class="l">let x = x + 1</td></tr>
+<tr><td>تغيير قيمة <code>fixed</code></td><td class="l">pi = 4</td></tr>
+<tr><td>تغيير متغير حلقة <code>from</code></td><td class="l">i = 5 &nbsp;(inside the loop)</td></tr>
+<tr><td>تناسق الأنواع في العمليات</td><td class="l">a + name &nbsp;(num + text)</td></tr>
+<tr><td>مقارنة نوعين مختلفين</td><td class="l">a &gt; name</td></tr>
+<tr><td>إسناد بنوع مختلف</td><td class="l">a = "text" &nbsp;(a is num)</td></tr>
+<tr><td>حدود <code>from</code> وعدد <code>repeat</code> يجب أن تكون <code>num</code></td><td class="l">repeat "a" times { }</td></tr>
+<tr><td>Runtime: قسمة على صفر ثابت</td><td class="l">10 / 0 &nbsp;or&nbsp; 10 / (5 - 5)</td></tr>
+<tr><td>Runtime: عدد تكرار سالب ثابت</td><td class="l">repeat 0 - 2 times { }</td></tr>
+<tr><td>Warning: متغير معرّف ولم يُقرأ</td><td class="l">let inner = 1</td></tr>
+</table>
+<h3>الأنواع الأربعة للأخطاء (ص 57 في الكتاب)</h3>
+<table>
+<tr><th>النوع</th><th>من المسؤول</th><th>مثال</th></tr>
+<tr><td>Lexical</td><td>Lexer</td><td>حرف غير معروف <code>@</code>، نص بلا قفل</td></tr>
+<tr><td>Syntax</td><td>Parser</td><td>ناقص <code>=</code> أو <code>}</code>، <code>when</code> بدون أقواس</td></tr>
+<tr><td>Semantic</td><td>Analyzer</td><td>اسم غير معرّف، <code>num + text</code></td></tr>
+<tr><td>Runtime</td><td>Analyzer (فحص ثابت)</td><td>قسمة على صفر</td></tr>
+</table>
+<p>كل خطأ يحمل: النوع، رقم السطر، والرسالة. في الواجهة يُلوَّن السطر بلون نوع الخطأ، والضغط على الرسالة ينقل لسطرها.</p>
+<div class="note"><b>قاعدة مهمة:</b> إذا وُجد خطأ Lexical أو Syntax يُتخطى الـ Semantic لأنه يحتاج شجرة كاملة، وهذا يظهر في الواجهة (عدادات Semantic و Runtime و Warnings تظهر <code>-</code> مع رسالة أن الفحص تم تخطيه) وفي سطر الأوامر كـ <span class="en">semantic analysis skipped</span>.</div>
+
+<h2>8. الواجهة</h2>
+<p>الواجهة تعرض نتائج الكومبايلر الحقيقية من غير أي بيانات وهمية. التشغيل: <code>python server.py</code> ثم فتح <span class="en">http://localhost:8000</span> (يفتح المتصفح تلقائياً).</p>
+<h3>البنية</h3>
+<ul>
+<li><code>server.py</code>: سيرفر <code>http.server</code> يعمل على 127.0.0.1 فقط (هذا الجهاز فقط) بثلاثة مسارات: <code>GET /</code> (الصفحة)، <code>GET /api/samples</code> (البرامج النموذجية)، و<code>POST /api/compile</code>. إذا حدث خطأ داخلي يرجع رسالة JSON تظهر في الصفحة بدل أن يتوقف.</li>
+<li><code>api.py</code>: دالة <code>compile_source</code> تشغل المراحل كلها وترجع JSON فيه الـ tokens والشجرة والـ symbols والأسماء غير المعرّفة ومقارنة الجداول والرسائل وعدد الأخطاء من كل نوع.</li>
+<li><code>ui/index.html</code>: صفحة واحدة HTML/CSS/JavaScript بدون مكتبات. المحرر <code>textarea</code> شفاف فوق طبقة تلوين، مع ترقيم للأسطر.</li>
+<li>التحليل يُعاد تلقائياً بعد 250 ms من التوقف عن الكتابة.</li>
+</ul>
+<h3>ما تعرضه الواجهة</h3>
+<table>
+<tr><th>الجزء</th><th>ماذا يعرض</th><th>المرحلة</th></tr>
+<tr><td>الشريط العلوي</td><td>اختيار برنامج نموذجي، نوع الـ Symbol Table، وقيمة <code>hash_max</code></td><td>كل المراحل</td></tr>
+<tr><td>شريط العدادات</td><td>عدد أخطاء Lexical / Syntax / Semantic / Runtime والتحذيرات</td><td>Error Handling</td></tr>
+<tr><td>المحرر</td><td>تلوين أسطر الأخطاء حسب النوع، وتمييز مكان تعريف وقراءة وكتابة المتغير المختار</td><td>كل المراحل</td></tr>
+<tr><td>Messages</td><td>كل الرسائل بنوعها وسطرها، والضغط ينقل للسطر</td><td>Error Handling</td></tr>
+<tr><td>Cross-reference</td><td>جدول الرموز بنفس شكل الكتاب، الضغط على صف يميّز المتغير في الكود، والضغط على رقم سطر ينقل إليه</td><td>Symbol Table</td></tr>
+<tr><td>Table types</td><td>مقارنة الأنواع الأربعة: عدد المقارنات و ASL المُقاس والنظري مع رسم بياني بسيط</td><td>Symbol Table</td></tr>
+<tr><td>Tokens</td><td>كل token بسطره وعموده ونوعه ونصه</td><td>Lexical</td></tr>
+<tr><td>Parse tree</td><td>الشجرة كنص متدرج</td><td>Syntax</td></tr>
+</table>
+<p>مميزات إضافية: وضع ليلي تلقائي حسب إعداد الجهاز (<code>prefers-color-scheme</code>)، وزر Tab يكتب 4 مسافات داخل المحرر.</p>
+
+<h2>9. الاختبار والنتائج</h2>
+<p>آخر تشغيل لاختبارات الوحدة (<code>python -m unittest discover -s tests</code>): <span class="ok">21 اختبار نجحت كلها</span>. تغطي الـ Lexer، والـ Grammar (بما فيها عدم وجود تعارضات LL(1) وقيم FIRST/FOLLOW معروفة)، والـ Parser (الأولوية والتجميع من اليسار والتعافي من الأخطاء)، والـ Semantic (بما فيها أن الأنواع الأربعة للجدول تعطي نفس النتائج)، والـ Symbol Table.</p>
+<p>كما جربنا الواجهة في متصفح Chrome بشكل آلي مع السيرفر الحقيقي: تحميل البرامج النموذجية، الكتابة وإعادة التحليل، كل التبويبات، تغيير نوع الجدول و<code>hash_max</code>، والضغط على الرسائل والرموز، بدون أخطاء JavaScript.</p>
+<h3>النتائج على البرامج النموذجية (samples/)</h3>
+<table>
+<tr><th>الملف</th><th>Tokens</th><th>عقد الشجرة</th><th>الرموز</th><th>الأخطاء</th></tr>
+<tr><td class="l">ok.yl</td><td>46</td><td>38</td><td>4 رموز، 16 bytes</td><td>0 أخطاء، 0 تحذيرات (برنامج سليم)</td></tr>
+<tr><td class="l">syntax_errors.yl</td><td>27</td><td>—</td><td>—</td><td>7 أخطاء Syntax (تم تجاوز Semantic)</td></tr>
+<tr><td class="l">lexical_errors.yl</td><td>11</td><td>—</td><td>—</td><td>4 Lexical + 3 Syntax (تم تجاوز Semantic)</td></tr>
+<tr><td class="l">semantic_errors.yl</td><td>61</td><td>58</td><td>7 رموز، 23 bytes</td><td>8 أخطاء (7 Semantic + 1 Runtime)، 3 تحذيرات</td></tr>
+</table>
+<p>وهناك أيضاً <code>demo.yl</code> للتجربة اليدوية.</p>
+<h3>مشاكل اكتشفناها وصححناها أثناء العمل</h3>
+<ul>
+<li>خطأ مثل <code>say 1 +</code> كان يُنسب للسطر التالي ← أصبح يُنسب لسطره الصحيح.</li>
+<li>تعليق <code>SMS{</code> غير مغلق كان سيسبب ضجيجاً ← التحليل يتوقف عنده.</li>
+<li>سطر اختبار كان صحيحاً في لغة بلا <code>;</code> (<code>let a = 5 let b = 6</code>) ← عدلنا المثال ليصبح خطأً فعلياً.</li>
+<li>جدول المراجع كان يُقطع في الواجهة ← عدلنا تنسيق العناوين.</li>
+<li>برنامج متداخل بعمق مئات الـ blocks كان يوقف البرنامج (RecursionError) ← أصبح يظهر كرسالة خطأ عادية.</li>
+</ul>
+
+<h2>10. هيكل المشروع وربطه بالكتاب والتطوير المستقبلي</h2>
+<table>
+<tr><th>الملف</th><th>الدور</th><th>الفصل النظري</th></tr>
+<tr><td class="l">spec.md</td><td>مواصفات اللغة</td><td>تصميم اللغة</td></tr>
+<tr><td class="l">lexer.py</td><td>Tokens والأخطاء المعجمية</td><td>Lexical Analysis</td></tr>
+<tr><td class="l">grammar.py, first_follow.py</td><td>CFG و FIRST/FOLLOW وجدول LL(1)</td><td>Syntax Analysis / LL(1)</td></tr>
+<tr><td class="l">parser.py</td><td>Recursive Descent Parser والتعافي من الأخطاء</td><td>Parsing و Error Recovery</td></tr>
+<tr><td class="l">symbol_table.py</td><td>الأنواع الأربعة والـ Scopes</td><td>Symbol Table</td></tr>
+<tr><td class="l">semantic.py</td><td>فحص المعنى</td><td>Semantic Analysis</td></tr>
+<tr><td class="l">report.py, compiler.py</td><td>جداول المراجع والمقارنة، والـ CLI</td><td>تجميع المراحل</td></tr>
+<tr><td class="l">server.py, api.py, ui/index.html</td><td>الواجهة والـ API</td><td>—</td></tr>
+<tr><td class="l">tests/, samples/</td><td>الاختبارات والبرامج النموذجية</td><td>—</td></tr>
+</table>
+<h3>تشغيل المشروع</h3>
+<pre>cd yalla
+python server.py                    # then open http://localhost:8000
+python compiler.py samples/ok.yl --table hash --hash-size 7 --tokens --tree
+python -m unittest discover -s tests</pre>
+<h3>التطوير الممكن (غير منفذ حالياً)</h3>
+<ul>
+<li>محلل LL(1) يعمل بالجدول والـ Stack مباشرة ويعرض خطوات التحليل في الواجهة.</li>
+<li>رسم حالات الـ Lexer (State Diagram)، وملف مستقل للأخطاء مع تلميحات وتصحيح مقترح.</li>
+<li>ميزات لغة إضافية: الإشارة السالبة الأحادية، <code>while</code>، إدخال، دوال، مصفوفات.</li>
+<li>Intermediate Code ثم Code Generation.</li>
+</ul>
+
+</body>
+</html>

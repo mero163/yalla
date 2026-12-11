@@ -1,0 +1,10 @@
+SMS last year exam, written in Yalla
+let x = 0
+let y = 1
+let z = 0
+z = x + y
+x = x + 1
+y = y + 1
+say x
+say y
+say z

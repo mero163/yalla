@@ -1,0 +1,10 @@
+let price = 10
+fixed tax = 2
+let total = (price + tax) * 2
+when (total ?= 24) {
+    from i = 1 to 3 {
+        say i
+    }
+} otherwise {
+    repeat 2 times { say "no" }
+}

@@ -1,0 +1,16 @@
+let a = 5
+fixed pi = 3
+let a = 6
+pi = 4
+let name = "sam"
+let bad = a + name
+say ghost
+when (a > name) {
+    let inner = 1
+    say a
+}
+let z = 10 / 0
+a = "text"
+from i = 1 to 3 {
+    i = 5
+}

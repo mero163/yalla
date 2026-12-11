@@ -1,0 +1,6 @@
+let age = 20
+when (age >= 18) {
+    say "adult"
+} otherwise {
+    say "minor"
+}

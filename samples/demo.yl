@@ -1,0 +1,11 @@
+SMS prices
+let price = 10
+fixed tax = 2.5
+SMS{
+  multi-line
+}SMS
+when (price ?= 10) {
+    say "ten"
+} otherwise {
+    say "no" @
+}
