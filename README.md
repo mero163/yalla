@@ -21,6 +21,12 @@ repeat 2 times { say "hi" }
 
 Full language definition: [spec.md](spec.md).
 
+## Live site
+
+https://mero163.github.io/yalla/ runs the same interface online with no server: the compiler's Python files
+run inside the browser (Pyodide). GitHub Pages serves it from `docs/`. After changing the code, run
+`python build_online.py`, then commit and push.
+
 ## Works offline
 
 Everything is on this computer: Python standard library only, and the page's video and fonts are in
@@ -110,6 +116,8 @@ api.py, server.py  interface backend
 ui/                interface (index.html, static/ video and fonts)
 run_website.bat    starts server.py on Windows
 upload_github.bat  uploads this folder to GitHub
+build_online.py    builds docs/ (the online site)
+docs/              the online site for GitHub Pages (generated)
 report/            project report (HTML and PDF)
 tests/             21 tests for every phase
 samples/           ok.yl, demo.yl and one file per error type

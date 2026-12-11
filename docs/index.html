@@ -1,0 +1,577 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Yalla Compiler — Write code in plain words</title>
+<meta name="claude:search" content="A live compiler for Yalla, a small teaching language with English keywords. Type a program and see its tokens, symbol table, parse tree, errors, grammar, FIRST and FOLLOW sets and LL(1) table update as you type. Soft glass cards over a pastel landscape video.">
+<link href="static/fonts.css" rel="stylesheet">
+<style>
+:root{
+  --ink:#1B133C; --ink-70:rgba(27,19,60,.7); --ink-55:rgba(27,19,60,.55); --ink-10:rgba(27,19,60,.1); --ink-06:rgba(27,19,60,.06);
+  --glass:rgba(255,255,255,.7); --glass-strong:rgba(255,255,255,.86); --accent:#6d4aff; --orange:#f97316;
+  --code-bg:rgba(251,250,255,.92); --sel:#ffe9a8; --decl:#bde7c8; --read:#cfe0ff; --write:#ffd6b0;
+  --lexical:#b45309; --syntax:#c2261f; --semantic:#7c3aed; --runtime:#0369a1; --warning:#8a6d00;
+  --lexical-bg:#fff1dc; --syntax-bg:#fde7e5; --semantic-bg:#efe6fd; --runtime-bg:#def0fb; --warning-bg:#fbf3cf;
+  --serif:'Instrument Serif', Georgia, serif; --mono:'JetBrains Mono', ui-monospace, Consolas, monospace;
+  --shadow:0 4px 12px rgba(0,0,0,.08); --shadow-lg:0 18px 50px rgba(27,19,60,.12);
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;font:15px/1.5 'Inter',system-ui,sans-serif;color:var(--ink);background:#f4f1ff}
+a{color:inherit;text-decoration:none}
+
+/* ---------------- nav ---------------- */
+.nav-wrap{position:fixed;inset:16px 0 auto;z-index:50;display:flex;justify-content:center;pointer-events:none}
+nav{pointer-events:auto;display:flex;align-items:center;gap:26px;background:var(--glass);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+  border-radius:14px;padding:11px 22px;box-shadow:0 1px 2px rgba(0,0,0,.05);transition:padding .35s,box-shadow .35s,background .35s}
+nav.scrolled{padding:8px 18px;background:var(--glass-strong);box-shadow:var(--shadow)}
+.logo{display:flex;align-items:center;gap:8px;font-family:var(--serif);font-size:22px;line-height:1}
+.logo svg{transition:transform .6s cubic-bezier(.2,.8,.2,1)}
+.logo:hover svg{transform:rotate(-12deg) scale(1.08)}
+.links{display:flex;gap:22px}
+.links a{font-size:14px;font-weight:500;color:var(--ink-70);transition:color .2s;position:relative}
+.links a::after{content:"";position:absolute;left:0;right:0;bottom:-4px;height:1.5px;background:var(--ink);transform:scaleX(0);transform-origin:left;transition:transform .3s}
+.links a:hover{color:var(--ink)} .links a:hover::after{transform:scaleX(1)}
+@media (max-width:640px){.links{display:none}}
+
+/* ---------------- hero ---------------- */
+.hero{background:linear-gradient(180deg,#bdb6e6,#d9cff2 55%,#f4f1ff);position:relative;min-height:100vh;width:100%;overflow:hidden;display:flex;flex-direction:column;align-items:center;text-align:center;padding:0 22px}
+.hero video{position:absolute;inset:0;z-index:0;width:100%;height:130%;object-fit:cover;object-position:top;animation:slowzoom 30s ease-in-out infinite alternate}
+.hero::after{content:"";position:absolute;inset:auto 0 0;height:32%;z-index:1;background:linear-gradient(to bottom,rgba(244,241,255,0),#f4f1ff)}
+@keyframes slowzoom{from{transform:scale(1)}to{transform:scale(1.07)}}
+.hero-content{position:relative;z-index:10;margin-top:clamp(110px,16vh,170px);display:flex;flex-direction:column;align-items:center}
+.badge-pill{display:inline-flex;align-items:center;gap:9px;margin-bottom:24px;border-radius:12px;border:1px solid var(--ink-10);background:var(--glass);
+  backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);padding:8px 16px;font-size:14px;font-weight:500}
+.badge-pill .y{width:20px;height:20px;border-radius:5px;background:var(--orange);color:#fff;font-weight:700;font-size:12px;display:grid;place-items:center}
+h1{font-family:var(--serif);font-weight:400;font-size:clamp(42px,8.2vw,104px);line-height:.95;letter-spacing:-.02em;margin:0;max-width:960px}
+h1 em{font-style:italic}
+.sub{margin:22px 0 0;max-width:720px;font-size:clamp(13px,1.4vw,17px);line-height:1.65;color:var(--ink-70)}
+.ctas{display:flex;gap:12px;margin-top:32px;flex-wrap:wrap;justify-content:center}
+.btn{border:0;cursor:pointer;font:600 14px 'Inter',sans-serif;color:var(--ink);background:#FEFEFE;border-radius:12px;padding:14px 30px;
+  box-shadow:0 4px 12px rgba(0,0,0,.15);transition:all .3s}
+.btn:hover{box-shadow:0 6px 16px rgba(0,0,0,.2);transform:translateY(-2px)}
+.btn.ghost{background:var(--glass);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);box-shadow:none;border:1px solid var(--ink-10)}
+.btn.ghost:hover{background:#fff}
+.stats{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin-top:46px}
+.stat{background:var(--glass);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1px solid rgba(255,255,255,.6);border-radius:14px;padding:12px 18px;min-width:118px}
+.stat b{display:block;font-family:var(--serif);font-weight:400;font-size:34px;line-height:1}
+.stat span{font-size:12px;color:var(--ink-55);font-weight:500}
+.scroll-hint{position:absolute;bottom:26px;z-index:10;font-size:12px;color:var(--ink-55);display:flex;flex-direction:column;align-items:center;gap:6px}
+.scroll-hint i{width:1.5px;height:28px;background:linear-gradient(var(--ink-55),transparent);animation:drip 1.8s ease-in-out infinite}
+@keyframes drip{0%{transform:scaleY(0);transform-origin:top}50%{transform:scaleY(1);transform-origin:top}51%{transform-origin:bottom}100%{transform:scaleY(0);transform-origin:bottom}}
+
+/* entrance + reveal */
+.rise{opacity:0;transform:translateY(26px);filter:blur(6px);animation:rise .9s cubic-bezier(.2,.8,.2,1) forwards;animation-delay:var(--d,0s)}
+@keyframes rise{to{opacity:1;transform:none;filter:none}}
+.reveal{opacity:0;transform:translateY(34px);transition:opacity .9s cubic-bezier(.2,.8,.2,1),transform .9s cubic-bezier(.2,.8,.2,1);transition-delay:var(--d,0s)}
+.reveal.in{opacity:1;transform:none}
+
+/* ---------------- sections ---------------- */
+.blobs{position:fixed;inset:0;z-index:-1;overflow:hidden;pointer-events:none}
+.blobs i{position:absolute;border-radius:50%;filter:blur(70px);opacity:.55;animation:float 18s ease-in-out infinite alternate}
+.blobs i:nth-child(1){width:520px;height:520px;background:#d8ccff;left:-120px;top:30%}
+.blobs i:nth-child(2){width:440px;height:440px;background:#ffd9c2;right:-100px;top:55%;animation-duration:22s}
+.blobs i:nth-child(3){width:380px;height:380px;background:#c9e6ff;left:40%;top:80%;animation-duration:26s}
+@keyframes float{to{transform:translate(60px,-80px) scale(1.12)}}
+section.block{position:relative;max-width:1320px;margin:0 auto;padding:90px 22px 30px}
+.eyebrow{font-size:12px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:var(--accent)}
+h2{font-family:var(--serif);font-weight:400;font-size:clamp(34px,5vw,62px);line-height:1;letter-spacing:-.015em;margin:10px 0 14px}
+h2 em{font-style:italic}
+.lead{color:var(--ink-70);max-width:720px;margin:0 0 36px}
+.glass{background:var(--glass);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border:1px solid rgba(255,255,255,.75);border-radius:18px;box-shadow:var(--shadow-lg)}
+
+/* stages */
+.stages{display:grid;grid-template-columns:repeat(5,1fr);gap:14px}
+@media (max-width:1100px){.stages{grid-template-columns:repeat(2,1fr)}}
+@media (max-width:620px){.stages{grid-template-columns:1fr}}
+.stage{padding:22px 20px;position:relative;transition:transform .35s,box-shadow .35s}
+.stage:hover{transform:translateY(-6px);box-shadow:0 26px 60px rgba(27,19,60,.16)}
+.stage .num{font-family:var(--serif);font-size:44px;line-height:1;color:var(--accent);opacity:.9}
+.stage h3{margin:10px 0 6px;font-size:16px;font-weight:600}
+.stage p{margin:0;font-size:13.5px;color:var(--ink-70)}
+.stage .chips{display:flex;flex-wrap:wrap;gap:5px;margin-top:12px}
+.chip{font:500 11.5px var(--mono);padding:3px 8px;border-radius:7px;background:var(--ink-06);color:var(--ink)}
+.stage::after{content:"→";position:absolute;right:-12px;top:44%;font-size:18px;color:var(--ink-55);z-index:2}
+.stage:last-child::after{display:none}
+@media (max-width:1100px){.stage::after{display:none}}
+
+/* ---------------- workspace ---------------- */
+.toolbar{display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px;padding:12px 16px;margin-bottom:14px}
+.ctl{display:flex;align-items:center;gap:8px;color:var(--ink-55);font-size:13px;font-weight:500}
+select,input[type=number]{font:500 13px 'Inter',sans-serif;color:var(--ink);background:#fff;border:1px solid var(--ink-10);border-radius:10px;padding:7px 10px;outline:none;transition:border-color .2s,box-shadow .2s}
+select:focus,input:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(109,74,255,.15)}
+input[type=number]{width:70px}
+.spacer{flex:1}
+.status{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:500;color:var(--ink-70)}
+.dot{width:9px;height:9px;border-radius:50%;background:#22c55e;box-shadow:0 0 0 0 rgba(34,197,94,.6);animation:pulse 2s infinite}
+.dot.busy{background:var(--accent);animation-duration:.8s}
+.dot.err{background:var(--syntax)}
+@keyframes pulse{70%{box-shadow:0 0 0 9px rgba(34,197,94,0)}100%{box-shadow:0 0 0 0 rgba(34,197,94,0)}}
+
+.pipeline{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
+.phase{display:flex;align-items:center;gap:8px;padding:7px 13px;border-radius:999px;background:var(--glass);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
+  border:1px solid rgba(255,255,255,.8);font-size:13px;box-shadow:var(--shadow);animation:pop .45s cubic-bezier(.2,.9,.3,1.3) backwards;animation-delay:var(--d,0s)}
+@keyframes pop{from{opacity:0;transform:scale(.85) translateY(6px)}}
+.phase b{font-weight:600}
+.phase .n{min-width:24px;text-align:center;border-radius:999px;padding:0 7px;font-weight:600}
+.phase.ok .n{background:var(--decl);color:var(--ink)}
+.phase.info .n{background:var(--read);color:var(--ink)}
+.phase.bad{border-color:currentColor}
+.phase[data-k=Lexical].bad{color:var(--lexical)} .phase[data-k=Syntax].bad{color:var(--syntax)}
+.phase[data-k=Semantic].bad{color:var(--semantic)} .phase[data-k=Runtime].bad{color:var(--runtime)}
+.phase[data-k=Warning].bad{color:var(--warning)}
+.phase.bad .n{background:currentColor}.phase.bad .n span{color:#fff}
+.phase.skip{opacity:.55}
+
+.work{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:16px}
+@media (max-width:980px){.work{grid-template-columns:1fr}}
+.card{display:flex;flex-direction:column;min-height:520px;overflow:hidden}
+.card-h{display:flex;align-items:center;gap:10px;padding:13px 18px;border-bottom:1px solid var(--ink-06)}
+.card-h h3{margin:0;font-family:var(--serif);font-weight:400;font-size:24px}
+.card-h .hint{font-size:12px;color:var(--ink-55)}
+.lights{display:flex;gap:6px;margin-right:4px}.lights i{width:10px;height:10px;border-radius:50%;background:#ff5f57}.lights i:nth-child(2){background:#febc2e}.lights i:nth-child(3){background:#28c840}
+
+.editor{display:flex;flex:1;min-height:460px;max-height:72vh;background:var(--code-bg);font:14px/22px var(--mono)}
+#gutter{padding:12px 0;text-align:right;color:var(--ink-55);user-select:none;overflow:hidden;min-width:46px;border-right:1px solid var(--ink-06)}
+#gutter div{height:22px;padding:0 10px 0 8px}
+#gutter div.has{font-weight:700}
+#gutter .Lexical{color:var(--lexical)}#gutter .Syntax{color:var(--syntax)}#gutter .Semantic{color:var(--semantic)}#gutter .Runtime{color:var(--runtime)}#gutter .Warning{color:var(--warning)}
+.codewrap{position:relative;flex:1;min-width:0}
+#hl,#src{position:absolute;inset:0;margin:0;padding:12px 14px;font:inherit;white-space:pre;tab-size:4;border:0;outline:0}
+#hl{overflow:hidden;color:transparent;pointer-events:none}
+#hl div{height:22px;transition:background .3s}
+#hl div.Lexical{background:var(--lexical-bg)}#hl div.Syntax{background:var(--syntax-bg)}#hl div.Semantic{background:var(--semantic-bg)}
+#hl div.Runtime{background:var(--runtime-bg)}#hl div.Warning{background:var(--warning-bg)}
+#hl div.focus{outline:2px solid var(--accent);outline-offset:-2px;animation:flash .6s ease 2}
+@keyframes flash{50%{background:rgba(109,74,255,.15)}}
+#hl mark{color:transparent;border-radius:4px;animation:markin .35s ease}
+@keyframes markin{from{box-shadow:0 0 0 6px rgba(109,74,255,.35)}}
+#hl mark.decl{background:var(--decl)}#hl mark.read{background:var(--read)}#hl mark.write{background:var(--write)}
+#src{background:transparent;color:var(--ink);resize:none;overflow:auto;caret-color:var(--accent)}
+
+.tabs{display:flex;flex-wrap:wrap;gap:4px;padding:8px 10px;border-bottom:1px solid var(--ink-06);position:relative}
+.tab{position:relative;z-index:1;border:0;background:none;color:var(--ink-55);font:500 13px 'Inter',sans-serif;padding:7px 13px;border-radius:9px;cursor:pointer;white-space:nowrap;transition:color .25s}
+.tab[aria-selected=true]{color:var(--ink);font-weight:600}
+.tab:hover{color:var(--ink)}
+.tab-ind{position:absolute;z-index:0;top:8px;height:32px;border-radius:9px;background:#fff;box-shadow:0 2px 8px rgba(27,19,60,.1);transition:left .35s cubic-bezier(.2,.8,.2,1),width .35s cubic-bezier(.2,.8,.2,1),top .35s cubic-bezier(.2,.8,.2,1)}
+.pane{padding:16px 16px;overflow:auto;max-height:72vh;flex:1}
+.pane.anim>*{animation:paneIn .45s cubic-bezier(.2,.8,.2,1) backwards}
+.pane.anim>*:nth-child(2){animation-delay:.06s}.pane.anim>*:nth-child(3){animation-delay:.12s}
+@keyframes paneIn{from{opacity:0;transform:translateY(12px)}}
+
+.msg{display:flex;gap:10px;align-items:flex-start;padding:11px 13px;border-radius:12px;margin-bottom:8px;cursor:pointer;border:1px solid transparent;transition:transform .2s,border-color .2s;animation:paneIn .4s backwards;animation-delay:var(--d,0s)}
+.msg:hover{border-color:var(--ink-10);transform:translateX(4px)}
+.msg.Lexical{background:var(--lexical-bg)}.msg.Syntax{background:var(--syntax-bg)}.msg.Semantic{background:var(--semantic-bg)}
+.msg.Runtime{background:var(--runtime-bg)}.msg.Warning{background:var(--warning-bg)}
+.badge{font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;padding:2px 8px;border-radius:999px;border:1px solid currentColor;white-space:nowrap}
+.Lexical .badge{color:var(--lexical)}.Syntax .badge{color:var(--syntax)}.Semantic .badge{color:var(--semantic)}.Runtime .badge{color:var(--runtime)}.Warning .badge{color:var(--warning)}
+.msg .where{color:var(--ink-55);font-size:12px;white-space:nowrap;padding-top:2px}
+.empty{color:var(--ink-55);padding:40px 8px;text-align:center}
+.empty .big{font-family:var(--serif);font-size:34px;color:var(--ink);display:block;margin-bottom:6px}
+.note{background:rgba(255,255,255,.6);border:1px dashed var(--ink-10);border-radius:12px;padding:11px 13px;color:var(--ink-70);font-size:13px;margin-bottom:14px}
+.note b{color:var(--ink)}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th{position:sticky;top:-16px;background:rgba(250,248,255,.97);text-align:left;color:var(--ink-55);font-weight:600;padding:8px 7px;border-bottom:1px solid var(--ink-10);line-height:1.25;vertical-align:bottom;z-index:1}
+td{padding:7px 7px;border-bottom:1px solid var(--ink-06);vertical-align:top}
+tbody tr{transition:background .2s}
+tbody tr:hover{background:rgba(109,74,255,.05)}
+tbody tr.sym{cursor:pointer}
+tbody tr.on{background:var(--sel)!important}
+.mono{font-family:var(--mono);font-size:12.5px}
+.lnk{color:var(--accent);cursor:pointer;text-decoration:underline;text-underline-offset:2px;margin-right:5px}
+.tag{font-size:10.5px;padding:1px 6px;border-radius:6px;border:1px solid var(--ink-10);color:var(--ink-55);margin-left:6px}
+.legend{display:flex;gap:14px;font-size:12px;color:var(--ink-55);margin-bottom:12px;flex-wrap:wrap}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:5px;vertical-align:-2px}
+.bar{height:8px;border-radius:4px;background:linear-gradient(90deg,var(--accent),#b39dff);min-width:2px;transform-origin:left;animation:grow .8s cubic-bezier(.2,.8,.2,1) backwards}
+@keyframes grow{from{transform:scaleX(0)}}
+pre.tree{margin:0;font:13px/1.55 var(--mono);white-space:pre}
+
+/* tokens */
+.tok-head{display:flex;align-items:baseline;gap:12px;margin-bottom:12px;flex-wrap:wrap}
+.tok-head .big{font-family:var(--serif);font-size:48px;line-height:1}
+.cats{display:flex;gap:6px;flex-wrap:wrap}
+.cat{font-size:12px;font-weight:500;padding:3px 9px;border-radius:999px;background:var(--ink-06)}
+.stream{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:16px;padding:12px;border-radius:12px;background:rgba(255,255,255,.55)}
+.tk{display:inline-flex;flex-direction:column;align-items:center;padding:5px 9px;border-radius:9px;background:#fff;border:1px solid var(--ink-06);
+  animation:tokin .4s cubic-bezier(.2,.9,.3,1.3) backwards;animation-delay:var(--d,0s);transition:transform .2s}
+.tk:hover{transform:translateY(-3px)}
+.tk b{font:600 13px var(--mono)}
+.tk small{font-size:9.5px;font-weight:600;letter-spacing:.04em;color:var(--ink-55)}
+.tk.kw{background:#efe9ff;border-color:#ddd2ff}.tk.id{background:#e7f6ec;border-color:#c9ead3}.tk.lit{background:#fff3e6;border-color:#ffdfbd}.tk.op{background:#e8f1ff;border-color:#cfe0ff}
+.tk.nl{flex-basis:100%;height:0;padding:0;border:0;background:none}
+@keyframes tokin{from{opacity:0;transform:translateY(8px) scale(.9)}}
+
+/* grammar */
+.prod{display:flex;gap:10px;align-items:baseline;padding:5px 8px;border-radius:8px;font:13px var(--mono);animation:paneIn .35s backwards;animation-delay:var(--d,0s)}
+.prod:hover{background:rgba(109,74,255,.06)}
+.prod .i{color:var(--ink-55);min-width:24px;text-align:right}
+.prod .l{font-weight:600;color:var(--accent);min-width:96px}
+.prod .t{color:#b45309;font-weight:600}
+.prod .e{color:var(--ink-55);font-style:italic}
+.set{display:flex;flex-wrap:wrap;gap:4px}
+.set span{font:500 11.5px var(--mono);padding:2px 6px;border-radius:6px;background:var(--ink-06)}
+.set span.eps{background:#efe9ff;color:var(--accent)}.set span.end{background:#fff1dc;color:#b45309}
+.ll1{font:12px var(--mono)}
+.ll1 th,.ll1 td{text-align:center;padding:5px 6px;white-space:nowrap}
+.ll1 td.c{background:rgba(109,74,255,.1);color:var(--accent);font-weight:600;cursor:help;border-radius:4px}
+.ll1 td.c.eps{background:#efe9ff;color:#8b6dff}
+.ll1 td:first-child,.ll1 th:first-child{text-align:left;position:sticky;left:-16px;background:rgba(250,248,255,.97)}
+.tip{min-height:22px;font:12.5px var(--mono);color:var(--ink);margin-bottom:10px;padding:6px 10px;border-radius:8px;background:rgba(255,255,255,.7)}
+
+.banner{display:none;margin-bottom:14px;padding:11px 16px;border-radius:12px;background:var(--syntax-bg);color:var(--syntax);font-weight:500}
+
+footer{text-align:center;padding:60px 20px 40px;color:var(--ink-55);font-size:13px}
+footer .f{font-family:var(--serif);font-size:30px;color:var(--ink);display:block;margin-bottom:4px}
+
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation:none!important;transition:none!important}
+  .rise,.reveal{opacity:1;transform:none;filter:none}
+}
+</style>
+</head>
+<body>
+<div class="blobs" aria-hidden="true"><i></i><i></i><i></i></div>
+
+<div class="nav-wrap">
+  <nav id="nav">
+    <a class="logo" href="#top" aria-label="Yalla home">
+      <svg width="24" height="24" viewBox="0 0 256 256" fill="#1B133C" aria-hidden="true">
+        <path d="M 0 0 L 96 0 L 128 72 L 160 0 L 256 0 L 168 150 L 168 256 L 88 256 L 88 150 Z"></path>
+      </svg>Yalla</a>
+    <div class="links">
+      <a href="#stages">How it works</a>
+      <a href="#compiler">Compiler</a>
+      <a href="#compiler" data-open="grammar">Grammar</a>
+      <a href="#about">About</a>
+    </div>
+  </nav>
+</div>
+
+<header class="hero" id="top">
+  <video autoplay muted loop playsinline aria-hidden="true">
+    <source src="static/hero.mp4" type="video/mp4">
+  </video>
+  <div class="hero-content">
+    <div class="badge-pill rise" style="--d:.1s"><span class="y">Y</span>Compiler Design · Course project</div>
+    <h1 class="rise" style="--d:.25s">Write code in <em>plain words</em><br>and watch it compile</h1>
+    <p class="sub rise" style="--d:.45s">Yalla is a small language with English keywords. Type a program and see every stage of the
+      compiler live: tokens, the symbol table, the parse tree, FIRST &amp; FOLLOW and the LL(1) table.</p>
+    <div class="ctas rise" style="--d:.6s">
+      <a class="btn" href="#compiler">Open the compiler</a>
+      <a class="btn ghost" href="#stages">How it works</a>
+    </div>
+    <div class="stats rise" style="--d:.8s">
+      <div class="stat"><b data-count="9">0</b><span>keywords</span></div>
+      <div class="stat"><b data-count="18">0</b><span>non-terminals</span></div>
+      <div class="stat"><b data-count="33">0</b><span>productions</span></div>
+      <div class="stat"><b data-count="94">0</b><span>LL(1) cells</span></div>
+      <div class="stat"><b data-count="0">0</b><span>conflicts</span></div>
+    </div>
+  </div>
+  <div class="scroll-hint rise" style="--d:1.2s">scroll<i></i></div>
+</header>
+
+<section class="block" id="stages">
+  <div class="eyebrow reveal">How it works</div>
+  <h2 class="reveal" style="--d:.08s">Five stages, <em>one pass</em></h2>
+  <p class="lead reveal" style="--d:.16s">Every key you press runs your program through the whole front end again. Each stage hands its result to the next one.</p>
+  <div class="stages">
+    <div class="stage glass reveal" style="--d:.05s"><div class="num">01</div><h3>Lexer</h3>
+      <p>Reads the text character by character and cuts it into tokens. Spaces and <span class="chip">SMS</span> comments are skipped.</p>
+      <div class="chips"><span class="chip">LET</span><span class="chip">ID</span><span class="chip">NUMBER</span><span class="chip">RELOP</span></div></div>
+    <div class="stage glass reveal" style="--d:.15s"><div class="num">02</div><h3>Parser</h3>
+      <p>A predictive LL(1) parser checks the tokens against the grammar and builds the parse tree. Panic mode keeps going after an error.</p>
+      <div class="chips"><span class="chip">LL(1)</span><span class="chip">33 rules</span></div></div>
+    <div class="stage glass reveal" style="--d:.25s"><div class="num">03</div><h3>Symbol table</h3>
+      <p>Every variable gets a type, an address, a size and its lines. Each <span class="chip">{ }</span> opens a new scope.</p>
+      <div class="chips"><span class="chip">num 4B</span><span class="chip">text 1B/char</span><span class="chip">hash</span></div></div>
+    <div class="stage glass reveal" style="--d:.35s"><div class="num">04</div><h3>Semantic</h3>
+      <p>Checks the meaning: undeclared names, names declared twice, changing a <span class="chip">fixed</span>, and text used in arithmetic.</p>
+      <div class="chips"><span class="chip">types</span><span class="chip">scopes</span></div></div>
+    <div class="stage glass reveal" style="--d:.45s"><div class="num">05</div><h3>Errors</h3>
+      <p>Every problem is reported with its type and line, and the line is marked in the editor. Click a message to jump to it.</p>
+      <div class="chips"><span class="chip">Lexical</span><span class="chip">Syntax</span><span class="chip">Semantic</span><span class="chip">Runtime</span></div></div>
+  </div>
+</section>
+
+<section class="block" id="compiler">
+  <div class="eyebrow reveal">Live compiler</div>
+  <h2 class="reveal" style="--d:.08s">Type. It <em>compiles</em>.</h2>
+  <p class="lead reveal" style="--d:.16s">Pick an example or write your own program. The results update as you type.</p>
+
+  <div class="toolbar glass reveal" style="--d:.2s">
+    <label class="ctl">Example <select id="sample"></select></label>
+    <label class="ctl">Symbol table <select id="table">
+      <option value="hash">Hash</option><option value="unordered">Unordered</option>
+      <option value="ordered">Ordered</option><option value="tree">Binary tree</option></select></label>
+    <label class="ctl" id="hashwrap">hash_max <input id="hmax" type="number" min="1" max="97" value="7"></label>
+    <span class="spacer"></span>
+    <span class="status"><span class="dot" id="dot"></span><span id="stat">Connecting…</span></span>
+  </div>
+  <div class="banner" id="banner"></div>
+  <div class="pipeline" id="pipeline" aria-label="Error counts per type"></div>
+
+  <div class="work reveal" style="--d:.25s">
+    <section class="card glass">
+      <div class="card-h"><span class="lights"><i></i><i></i><i></i></span><h3>Source code</h3><span class="spacer"></span><span class="hint">Tab = 4 spaces</span></div>
+      <div class="editor">
+        <div id="gutter" aria-hidden="true"></div>
+        <div class="codewrap"><div id="hl" aria-hidden="true"></div>
+          <textarea id="src" spellcheck="false" aria-label="Yalla source code"></textarea></div>
+      </div>
+    </section>
+    <section class="card glass">
+      <div class="card-h"><h3>Results</h3></div>
+      <div class="tabs" role="tablist" id="tabs"></div>
+      <div class="pane" id="pane"></div>
+    </section>
+  </div>
+</section>
+
+<footer id="about" class="reveal">
+  <span class="f">Yalla v1</span>
+  A compiler front end for a small language with English keywords · Compiler Design course project<br>
+  Lexer · LL(1) parser · Symbol table (4 types) · Semantic checks · Error handling
+</footer>
+
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const TYPES = ['Lexical','Syntax','Semantic','Runtime'];
+const TABS = [['messages','Messages'],['tokens','Tokens'],['xref','Symbol table'],['compare','Table types'],['tree','Parse tree'],
+              ['grammar','Grammar'],['ff','FIRST & FOLLOW'],['ll1','LL(1) table']];
+const KW = ['LET','FIXED','SAY','WHEN','OTHERWISE','FROM','TO','REPEAT','TIMES'];
+const state = {data:null, tab:'messages', sel:null, focus:null, gram:null};
+
+const src = $('src'), hl = $('hl'), gutter = $('gutter');
+
+/* ---------- page animations ---------- */
+const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }), {threshold:.12});
+document.querySelectorAll('.reveal').forEach(el => io.observe(el));
+addEventListener('scroll', () => $('nav').classList.toggle('scrolled', scrollY > 40), {passive:true});
+function countUp(el){
+  const to = +el.dataset.count, t0 = performance.now(), dur = 1400;
+  const step = t => { const k = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - k, 3); el.textContent = Math.round(to * e); if (k < 1) requestAnimationFrame(step); };
+  requestAnimationFrame(step);
+}
+setTimeout(() => document.querySelectorAll('[data-count]').forEach(countUp), 900);
+document.querySelectorAll('[data-open]').forEach(a => a.addEventListener('click', () => { state.tab = a.dataset.open; renderTabs(); renderPane(); }));
+
+/* ---------- editor ---------- */
+function lines(){ return src.value.split('\n'); }
+function renderEditor(){
+  const ls = lines(), d = state.data;
+  const sev = {};
+  const order = ['Lexical','Syntax','Semantic','Runtime','Warning'];
+  if (d && d.messages) d.messages.forEach(m => { if (!sev[m.line] || order.indexOf(m.type) < order.indexOf(sev[m.line])) sev[m.line] = m.type; });
+  const marks = {};
+  if (d && state.sel) {
+    const all = (d.symbols||[]).concat(d.undeclared||[]);
+    const s = all.find(x => x.name === state.sel);
+    if (s) s.occ.forEach(([l,c,k]) => (marks[l] = marks[l]||[]).push({col:c, len:s.name.length, cls:k}));
+  }
+  hl.innerHTML = ls.map((t,i) => {
+    const n = i+1, ms = (marks[n]||[]).sort((a,b)=>a.col-b.col);
+    let out = '', pos = 0;
+    ms.forEach(m => { out += esc(t.slice(pos, m.col-1)) + `<mark class="${m.cls}">${esc(t.substr(m.col-1, m.len))}</mark>`; pos = m.col-1+m.len; });
+    out += esc(t.slice(pos));
+    return `<div class="${sev[n]||''} ${state.focus===n?'focus':''}">${out}</div>`;
+  }).join('');
+  gutter.innerHTML = ls.map((_,i) => `<div class="${sev[i+1]?'has '+sev[i+1]:''}">${i+1}</div>`).join('');
+  syncScroll();
+}
+function syncScroll(){ hl.scrollTop = src.scrollTop; hl.scrollLeft = src.scrollLeft; gutter.scrollTop = src.scrollTop; }
+src.addEventListener('scroll', syncScroll);
+function goLine(n){
+  state.focus = n; renderEditor();
+  src.scrollTop = Math.max(0, (n-3)*22);
+  syncScroll();
+  clearTimeout(goLine.t); goLine.t = setTimeout(() => { state.focus = null; renderEditor(); }, 1800);
+}
+
+/* ---------- pipeline ---------- */
+function renderPipeline(){
+  const d = state.data; if (!d) return;
+  const skip = d.skipped;
+  let k = 0;
+  const mk = (key, label) => {
+    const n = d.counts[key] || 0, later = skip && (key==='Semantic'||key==='Runtime'||key==='Warning');
+    return `<div class="phase ${n?'bad':'ok'} ${later?'skip':''}" data-k="${key}" style="--d:${(k++)*0.05}s"><b>${label}</b><span class="n"><span>${later?'-':n}</span></span></div>`;
+  };
+  const toks = d.tokens.filter(t => t[2] !== 'EOF').length;
+  $('pipeline').innerHTML = `<div class="phase info" style="--d:0s"><b>Tokens</b><span class="n"><span>${toks}</span></span></div>` +
+    `<div class="phase info" style="--d:.04s"><b>Variables</b><span class="n"><span>${skip?'-':d.symbols.length}</span></span></div>` +
+    TYPES.map(t => mk(t, t)).join('') + mk('Warning','Warnings') +
+    (skip ? '<div class="phase skip">Semantic checks skipped until lexical and syntax errors are fixed</div>' : '');
+}
+
+/* ---------- tabs ---------- */
+function renderTabs(){
+  const c = state.data ? state.data.messages.length : null;
+  $('tabs').innerHTML = '<span class="tab-ind" id="ind"></span>' + TABS.map(([k,l]) =>
+    `<button class="tab" role="tab" aria-selected="${state.tab===k}" data-t="${k}">${l}${k==='messages'&&c!==null?` (${c})`:''}</button>`).join('');
+  document.querySelectorAll('.tab').forEach(b => b.onclick = () => { state.tab = b.dataset.t; renderTabs(); renderPane(); });
+  requestAnimationFrame(moveInd);
+}
+function moveInd(){
+  const b = document.querySelector('.tab[aria-selected=true]'), ind = $('ind'); if (!b || !ind) return;
+  if (moveInd.last) { ind.style.transition = 'none'; ind.style.left = moveInd.last[0] + 'px'; ind.style.width = moveInd.last[1] + 'px'; ind.style.top = moveInd.last[2] + 'px'; ind.offsetWidth; ind.style.transition = ''; }
+  ind.style.left = b.offsetLeft + 'px'; ind.style.width = b.offsetWidth + 'px'; ind.style.top = b.offsetTop + 'px'; ind.style.height = b.offsetHeight + 'px';
+  moveInd.last = [b.offsetLeft, b.offsetWidth, b.offsetTop];
+}
+addEventListener('resize', moveInd);
+
+function setPane(html, animate){
+  const p = $('pane'); p.innerHTML = html;
+  if (animate) { p.classList.remove('anim'); p.offsetWidth; p.classList.add('anim'); }
+}
+let lastTab = null;
+function renderPane(){
+  const d = state.data, p = $('pane'); if (!d && !['grammar','ff','ll1'].includes(state.tab)) return;
+  const anim = lastTab !== state.tab; lastTab = state.tab;
+  const T = state.tab;
+  if (T === 'messages') {
+    setPane(d.messages.length ? d.messages.map((m,i) =>
+      `<div class="msg ${m.type}" data-l="${m.line}" style="--d:${Math.min(i,12)*0.04}s"><span class="badge">${m.type}</span><div style="flex:1">${esc(m.message)}</div><span class="where">line ${m.line}</span></div>`).join('')
+      : '<div class="empty"><span class="big">All clear ✓</span>No errors or warnings. The program is valid.</div>', anim);
+    p.querySelectorAll('.msg').forEach(e => e.onclick = () => goLine(+e.dataset.l));
+  } else if (T === 'tokens') {
+    const toks = d.tokens.filter(t => t[2] !== 'EOF');
+    const cat = t => KW.includes(t) ? 'keyword' : t==='ID' ? 'identifier' : (t==='NUMBER'||t==='STRING') ? 'literal' : (t==='RELOP'||t==='ASSIGN'||['PLUS','MINUS','STAR','SLASH'].includes(t)) ? 'operator' : 'punctuation';
+    const cls = {keyword:'kw', identifier:'id', literal:'lit', operator:'op', punctuation:''};
+    const counts = {}; toks.forEach(t => counts[cat(t[2])] = (counts[cat(t[2])]||0) + 1);
+    let prevLine = toks.length ? toks[0][0] : 1, i = 0;
+    const stream = toks.map(t => { const br = t[0] !== prevLine ? '<span class="tk nl"></span>' : ''; prevLine = t[0];
+      return br + `<span class="tk ${cls[cat(t[2])]}" style="--d:${Math.min(i++,60)*0.018}s" title="line ${t[0]}, col ${t[1]}"><b>${esc(t[3])}</b><small>${t[2]}</small></span>`; }).join('');
+    setPane(`<div class="tok-head"><span class="big">${toks.length}</span><span>tokens</span><span class="cats">${Object.entries(counts).map(([k,v]) => `<span class="cat">${k}: ${v}</span>`).join('')}</span></div>
+      <div class="note">Spaces, new lines and <b>SMS</b> comments are skipped by the lexer, so they are not tokens. Hover a token to see its line and column.</div>
+      <div class="stream">${stream}</div>
+      <table><thead><tr><th>#</th><th>Line</th><th>Col</th><th>&lt;lexeme, token&gt;</th></tr></thead><tbody>${toks.map((t,k) => `<tr><td>${k+1}</td><td>${t[0]}</td><td>${t[1]}</td><td class="mono">&lt;${esc(t[3])}, ${t[2]}&gt;</td></tr>`).join('')}</tbody></table>`, anim);
+  } else if (T === 'xref') {
+    if (d.skipped) { setPane('<div class="empty"><span class="big">Not yet</span>The symbol table is built after the lexical and syntax errors are fixed.</div>', anim); return; }
+    const lk = ls => ls.length ? ls.map(l => `<span class="lnk" data-l="${l}">${l}</span>`).join('') : '-';
+    const rows = d.symbols.map(s => `<tr class="sym ${state.sel===s.name?'on':''}" data-n="${esc(s.name)}"><td>${s.counter}</td><td class="mono"><b>${esc(s.name)}</b>${s.kind==='fixed'?'<span class="tag">fixed</span>':s.kind==='loop'?'<span class="tag">loop</span>':''}</td><td class="mono">${s.address}</td><td>${s.type}</td><td>${s.dim}</td><td>${lk([s.line_declared])}</td><td>${lk(s.lines_ref)}</td><td>${s.size}</td><td class="mono">${esc(s.scope)}</td></tr>`)
+      .concat(d.undeclared.map(u => `<tr class="sym ${state.sel===u.name?'on':''}" data-n="${esc(u.name)}"><td>${u.counter}</td><td class="mono"><b>${esc(u.name)}</b><span class="tag">undeclared</span></td><td>-</td><td>-</td><td>-</td><td>-</td><td>${lk(u.lines)}</td><td>-</td><td>-</td></tr>`)).join('');
+    setPane(`<div class="note"><b>Size:</b> num = 4 bytes, text = 1 byte per character. <b>Address</b> = address of the previous variable + its size. <b>Dim</b> is 0 (Yalla has no arrays). <b>Line reference</b> = every line that uses the name, except the line where it is declared.</div>
+      <div class="legend"><span><i style="background:var(--decl)"></i>declared</span><span><i style="background:var(--read)"></i>read</span><span><i style="background:var(--write)"></i>written</span><span>Click a row to highlight it in the code. Click a line number to jump.</span></div>
+      <table><thead><tr><th>Counter</th><th>Variable name</th><th>Object address</th><th>Type</th><th>Dim</th><th>Line declared</th><th>Line reference</th><th>Size(B)</th><th>Scope</th></tr></thead><tbody>${rows}</tbody></table>`, anim);
+    p.querySelectorAll('tr.sym').forEach(r => r.onclick = e => {
+      if (e.target.classList.contains('lnk')) { goLine(+e.target.dataset.l); return; }
+      state.sel = state.sel === r.dataset.n ? null : r.dataset.n; renderEditor(); renderPane();
+    });
+  } else if (T === 'compare') {
+    if (d.skipped) { setPane('<div class="empty"><span class="big">Not yet</span>Available after the lexical and syntax errors are fixed.</div>', anim); return; }
+    const names = {unordered:'Unordered', ordered:'Ordered', tree:'Binary tree', hash:'Hash (hash_max='+d.hash_max+')'};
+    const ks = Object.keys(d.compare), mx = Math.max(...ks.map(k => d.compare[k].asl_measured), 1), best = Math.min(...ks.map(k => d.compare[k].asl_measured));
+    setPane(`<div class="note">The same symbols are inserted into all four table types. <b>ASL</b> = average search length, the number of comparisons to find a name. Measured = counted by running the lookups. Theory = the book's formula (Unordered: (n+1)/2).</div>
+      <table><thead><tr><th>Table type</th><th>Symbols</th><th>Insert comparisons</th><th>ASL measured</th><th></th><th>ASL theory</th></tr></thead><tbody>${ks.map(k => { const c = d.compare[k];
+      return `<tr><td><b>${names[k]}</b>${c.asl_measured===best?'<span class="tag">lowest</span>':''}</td><td>${c.symbols}</td><td>${c.insert_cmp}</td><td>${c.asl_measured}</td><td style="width:30%"><div class="bar" style="width:${c.asl_measured/mx*100}%"></div></td><td>${c.asl_theory}</td></tr>`; }).join('')}</tbody></table>`, anim);
+  } else if (T === 'tree') {
+    setPane(`<div class="note">The parse tree is built by the LL(1) parser from the grammar rules. Each level shows the rule that was used.</div><pre class="tree">${esc(d.tree)}</pre>`, anim);
+  } else {
+    const g = state.gram;
+    if (!g) { setPane('<div class="empty"><span class="big">Loading…</span></div>', anim); loadGrammar(); return; }
+    const sym = s => s === 'ε' ? '<span class="e">ε</span>' : g.first[s] ? s : `<span class="t">${esc(s)}</span>`;
+    const setHtml = xs => `<div class="set">${xs.map(x => `<span class="${x==='ε'?'eps':x==='$'?'end':''}">${esc(x)}</span>`).join('')}</div>`;
+    if (T === 'grammar') {
+      setPane(`<div class="note">G = (V, T, P, S). <b>V</b>: ${Object.keys(g.first).length} non-terminals (purple). <b>T</b>: the tokens (orange). <b>P</b>: ${g.productions.length} productions. <b>S</b> = ${g.start}. No left recursion, so it is LL(1).</div>
+        ${g.productions.map(([a,p],i) => `<div class="prod" style="--d:${Math.min(i,33)*0.02}s"><span class="i">${i+1}</span><span class="l">${a}</span><span>→</span><span>${p.map(sym).join(' ')}</span></div>`).join('')}`, anim);
+    } else if (T === 'ff') {
+      setPane(`<div class="note"><b>FIRST(A)</b> = the tokens A can start with. <b>FOLLOW(A)</b> = the tokens that can come right after A. $ = end of input, ε = empty. These belong to the grammar, so they are the same for every program.</div>
+        <table><thead><tr><th>Non-terminal</th><th>FIRST</th><th>FOLLOW</th></tr></thead><tbody>${Object.keys(g.first).map(a => `<tr><td class="mono"><b>${a}</b></td><td>${setHtml(g.first[a])}</td><td>${setHtml(g.follow[a])}</td></tr>`).join('')}</tbody></table>`, anim);
+    } else {
+      const cell = {}; g.table.forEach(([a,t,n]) => cell[a+'|'+t] = n);
+      const prodText = n => { const [a,p] = g.productions[n-1]; return `${n}: ${a} → ${p.join(' ')}`; };
+      setPane(`<div class="note">M[A, t] = the number of the rule to use when the top of the stack is A and the next token is t. <b>${g.table.length}</b> cells are filled and there are <b>${g.conflicts}</b> conflicts, so the grammar is LL(1). Hover a number to see its rule.</div>
+        <div class="tip" id="tip">Hover a cell…</div>
+        <table class="ll1"><thead><tr><th>M</th>${g.terminals.map(t => `<th>${esc(t)}</th>`).join('')}</tr></thead><tbody>${Object.keys(g.first).map(a =>
+          `<tr><td><b>${a}</b></td>${g.terminals.map(t => { const n = cell[a+'|'+t]; return n ? `<td class="c ${g.productions[n-1][1][0]==='ε'?'eps':''}" data-n="${n}">${n}</td>` : '<td></td>'; }).join('')}</tr>`).join('')}</tbody></table>`, anim);
+      p.querySelectorAll('td.c').forEach(c => c.onmouseenter = () => $('tip').textContent = prodText(+c.dataset.n));
+    }
+  }
+}
+function loadGrammar(){
+  if (loadGrammar.busy) return; loadGrammar.busy = true;
+  backend.grammar().then(g => { state.gram = g; lastTab = null; renderPane(); }).catch(() => {}).finally(() => loadGrammar.busy = false);
+}
+
+/* ---------- backend: server.py on this laptop, or the same Python files in the browser ---------- */
+let MODE = location.protocol === 'file:' ? 'file' : 'browser';
+const modeReady = MODE === 'file' ? Promise.resolve() : fetch('/api/grammar')   // is server.py behind this page? then use it, no internet needed
+  .then(r => { if (r.ok && (r.headers.get('Content-Type') || '').includes('json')) MODE = 'server'; }).catch(() => {});
+const PY_FILES = ['api','lexer','parser','semantic','symbol_table','grammar','first_follow'];
+let pyReady = null;
+function python(){
+  if (pyReady) return pyReady;
+  pyReady = (async () => {
+    $('stat').textContent = 'Loading Python…';
+    await new Promise((ok, bad) => { const s = document.createElement('script');
+      s.src = 'https://cdn.jsdelivr.net/pyodide/v0.26.4/full/pyodide.js'; s.onload = ok; s.onerror = bad; document.head.appendChild(s); });
+    const py = await loadPyodide();
+    const codes = await Promise.all(PY_FILES.map(f => fetch('py/' + f + '.py').then(r => r.text())));
+    PY_FILES.forEach((f, i) => py.FS.writeFile('/home/pyodide/' + f + '.py', codes[i]));
+    py.runPython('import json, sys\nsys.path.insert(0, "/home/pyodide")\nfrom api import compile_source, grammar_info');
+    return py;
+  })();
+  return pyReady;
+}
+const backend = {
+  async samples(){ await modeReady; return (await fetch(MODE === 'server' ? '/api/samples' : 'samples.json')).json(); },
+  async grammar(){
+    await modeReady;
+    if (MODE === 'server') return (await fetch('/api/grammar')).json();
+    const py = await python(); return JSON.parse(py.runPython('json.dumps(grammar_info())'));
+  },
+  async compile(req){
+    await modeReady;
+    if (MODE === 'server') return (await fetch('/api/compile', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(req)})).json();
+    const py = await python();
+    py.globals.set('REQ', JSON.stringify(req));
+    return JSON.parse(py.runPython('r = json.loads(REQ)\ntry:\n    out = json.dumps(compile_source(r["source"], r["table"], int(r["hash_size"])))\nexcept Exception as e:\n    out = json.dumps({"error": str(e)})\nout'));
+  }
+};
+
+/* ---------- compile ---------- */
+let timer = 0, seq = 0;
+function schedule(){ clearTimeout(timer); $('dot').className = 'dot busy'; $('stat').textContent = 'Compiling…'; timer = setTimeout(compile, 250); }
+async function compile(){
+  const my = ++seq;
+  try {
+    const j = await backend.compile({source: src.value, table: $('table').value, hash_size: +$('hmax').value || 7});
+    if (my !== seq) return;
+    if (j.error) { $('banner').style.display = 'block'; $('banner').textContent = 'Internal error: ' + j.error; return; }
+    $('banner').style.display = 'none';
+    state.data = j;
+    if (state.sel && !(j.symbols.concat(j.undeclared)).some(s => s.name === state.sel)) state.sel = null;
+    const n = j.messages.filter(m => m.type !== 'Warning').length;
+    $('dot').className = 'dot' + (n ? ' err' : ''); $('stat').textContent = n ? `${n} error${n>1?'s':''}` : 'Compiled';
+    renderEditor(); renderPipeline(); renderTabs(); renderPane();
+  } catch (e) {
+    $('dot').className = 'dot err'; $('stat').textContent = 'Offline';
+    $('banner').style.display = 'block';
+    $('banner').textContent = location.protocol === 'file:'
+      ? 'This page was opened as a file. Double-click run_website.bat (or run: python server.py) and open http://localhost:8000'
+      : MODE === 'browser' ? 'Could not load Python in the browser. Check the internet connection and reload the page.'
+      : 'Cannot reach the server. Is server.py running? Double-click run_website.bat in the yalla folder and keep its window open.';
+  }
+}
+
+src.addEventListener('input', () => { renderEditor(); schedule(); });
+src.addEventListener('keydown', e => { if (e.key === 'Tab') { e.preventDefault(); document.execCommand('insertText', false, '    '); } });
+$('table').onchange = () => { $('hashwrap').style.display = $('table').value === 'hash' ? '' : 'none'; compile(); };
+$('hmax').oninput = schedule;
+
+renderTabs();
+backend.samples().then(list => {
+  const sel = $('sample');
+  sel.innerHTML = list.map((s,i) => `<option value="${i}">${esc(s.name)}</option>`).join('');
+  const start = Math.max(0, list.findIndex(s => s.name === 'ok.yl'));
+  sel.value = start; src.value = list[start].source;
+  sel.onchange = () => { src.value = list[+sel.value].source; state.sel = null; renderEditor(); compile(); };
+  renderEditor(); compile();
+}).catch(() => compile());
+loadGrammar();
+</script>
+</body>
+</html>
