@@ -11,6 +11,7 @@ if errorlevel 1 (
   if errorlevel 1 goto fail
 )
 
+gh auth setup-git
 for /f %%u in ('gh api user -q .login') do set GHUSER=%%u
 echo Logged in as %GHUSER%
 echo.
@@ -26,7 +27,8 @@ if errorlevel 1 (
   if errorlevel 1 goto fail
 )
 echo.
-echo Done. Your project on GitHub:  https://github.com/%GHUSER%/yalla-compiler
+for /f %%r in ('git remote get-url origin') do set REPO=%%r
+echo Done. Your project on GitHub:  %REPO%
 echo.
 pause
 exit /b 0
